@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Guess the Number — Python Edition</title>
+
+<!-- Brython lets the browser run real Python code -->
+<script src="https://cdn.jsdelivr.net/npm/brython@3/brython.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/brython@3/brython_stdlib.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500&display=swap');
+
+  :root{
+    --paper: #EEF2F6;
+    --paper-2: #E2E8F0;
+    --ink: #1F2A44;
+    --ink-soft: #5B6B84;
+    --amber: #E3A93C;
+    --green: #3F9668;
+    --red: #C1584A;
+    --line: #C7D0DC;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--paper);
+    font-family: 'Inter', sans-serif;
+    color: var(--ink);
+  }
+
+  .card {
+    width: min(420px, 90vw);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 36px 32px;
+    box-shadow: 0 20px 40px -20px rgba(31,42,68,0.25);
+  }
+
+  .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 28px;
+    margin: 0 0 26px 0;
+  }
+
+  .input-row { display: flex; gap: 10px; margin-top: 8px; }
+
+  input[type=text] {
+    flex: 1;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 20px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    outline: none;
+    width: 100%;
+    min-width: 0;
+  }
+  input[type=text]:focus { border-color: var(--amber); }
+
+  button {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover { background: #324066; }
+  button:disabled { background: var(--line); cursor: not-allowed; }
+
+  .feedback {
+    margin-top: 20px;
+    min-height: 24px;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: var(--paper);
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .feedback.high, .feedback.low { color: var(--red); border-color: var(--red); background: #FBEDEB; }
+  .feedback.win { color: var(--green); border-color: var(--green); background: #EAF6EF; }
+
+  .footer-row {
+    margin-top: 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  .new-game {
+    display: none;
+    margin-top: 18px;
+    width: 100%;
+    padding: 12px;
+    background: var(--green);
+  }
+  .new-game:hover { background: #337d55; }
+
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+</style>
+</head>
+<body onload="brython()">
+  <div class="card">
+    <div class="eyebrow">Range 1&ndash;20</div>
+    <h1>Guess the Number</h1>
+
+    <div class="input-row">
+      <input type="text" id="guessInput" placeholder="Enter a number (1-20)" />
+      <button id="guessBtn">Guess</button>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+
+    <div class="footer-row">
+      <span id="attemptsLabel">Attempts: 0</span>
+    </div>
+
+    <button class="new-game" id="newGameBtn">Play Again</button>
+  </div>
+
+<script type="text/python">
+from browser import document
+import random
+
+secret_number = random.randint(1, 20)
+attempts = 0
+low = 1
+high = 20
+game_over = False
+
+
+def check_guess(event):
+    global attempts, low, high, game_over
+
+    try:
+        if game_over:
+            return
+
+        guess_input = document["guessInput"]
+        feedback = document["feedback"]
+
+        try:
+            guess = int(guess_input.value)
+        except ValueError:
+            feedback.text = "Enter a number between 1 and 20."
+            feedback.class_name = "feedback high"
+            return
+
+        if guess < 1 or guess > 20:
+            feedback.text = "Enter a number between 1 and 20."
+            feedback.class_name = "feedback high"
+            return
+
+        attempts += 1
+        document["attemptsLabel"].text = f"Attempts: {attempts}"
+
+        if guess == secret_number:
+            feedback.text = f"Correct! The number was {secret_number}."
+            feedback.class_name = "feedback win"
+            end_game()
+        elif guess > secret_number:
+            high = guess - 1
+            feedback.text = "Too high. Try again."
+            feedback.class_name = "feedback high"
+        else:
+            low = guess + 1
+            feedback.text = "Too low. Try again."
+            feedback.class_name = "feedback low"
+
+        guess_input.value = ""
+        guess_input.focus()
+
+    except Exception as e:
+        document["feedback"].text = "Error: " + str(e)
+        document["feedback"].class_name = "feedback high"
+
+
+def end_game():
+    global game_over
+    game_over = True
+    document["guessInput"].disabled = True
+    document["guessBtn"].disabled = True
+    document["newGameBtn"].style.display = "block"
+
+
+def new_game(event):
+    global secret_number, attempts, low, high, game_over
+    secret_number = random.randint(1, 20)
+    attempts = 0
+    low = 1
+    high = 20
+    game_over = False
+
+    document["guessInput"].disabled = False
+    document["guessBtn"].disabled = False
+    document["guessInput"].value = ""
+
+    feedback = document["feedback"]
+    feedback.text = ""
+    feedback.class_name = "feedback"
+
+    document["attemptsLabel"].text = "Attempts: 0"
+    document["newGameBtn"].style.display = "none"
+    document["guessInput"].focus()
+
+
+def handle_keydown(event):
+    if event.key == "Enter":
+        check_guess(event)
+
+
+document["guessBtn"].bind("click", check_guess)
+document["guessInput"].bind("keydown", handle_keydown)
+document["newGameBtn"].bind("click", new_game)
+</script>
+</body>
+</html>
